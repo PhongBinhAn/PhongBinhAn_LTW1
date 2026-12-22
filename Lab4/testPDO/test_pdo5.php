@@ -1,8 +1,8 @@
 <?php
 $serverName = "localhost"; // Hoặc tên instance ví dụ: "localhost\SQLEXPRESS"
-$database = "student_db";
+$database = "phongbinhan_db1";
 $username = "sa";
-$password = "123456"; // Thay bằng mật khẩu SQL Server của bạn
+$password = ""; 
 
 try {
     $dsn = "sqlsrv:Server=$serverName;Database=$database;TrustServerCertificate=true";
