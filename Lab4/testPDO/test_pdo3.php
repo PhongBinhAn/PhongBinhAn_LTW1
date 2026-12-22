@@ -3,7 +3,7 @@ require_once __DIR__ . "/../models/Student.php";
 
 $host = "localhost";
 $port = 3306;
-$database = "hotenkhongdau_mydb1"; // Đổi thành tên DB của bạn
+$database = "phongbinhan_db1"; 
 $username = "root";
 $password = "";
 
