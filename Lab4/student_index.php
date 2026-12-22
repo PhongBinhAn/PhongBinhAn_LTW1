@@ -1,7 +1,7 @@
 <?php
-require_once __DIR__ . "/dao/StudentDAO.php";
-$studentDAO = new StudentDAO();
-$students = $studentDAO->getAll();
+require_once __DIR__ . "/dao/studentDAOPDO.php";
+$studentDAODPO = new studentDAOPDO();
+$students = $studentDAODPO->getAll();
 require_once __DIR__ . "/includes/header.php";
 ?>
 
