@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . "/../models/Student.php";
+require_once __DIR__ . "/../models/student.php";
 
 $host = "localhost";
 $port = 3306;
@@ -21,7 +21,6 @@ try {
     if ($keyword !== "") {
         $sql = "SELECT * FROM students WHERE fullname LIKE :keyword ORDER BY id ASC";
         $stmt = $conn->prepare($sql);
-        // Positional parameter tương đương: WHERE fullname LIKE ? -> $stmt->execute(["%$keyword%"]);
         $stmt->execute([":keyword" => "%" . $keyword . "%"]);
     } else {
         $sql = "SELECT * FROM students ORDER BY id ASC";
