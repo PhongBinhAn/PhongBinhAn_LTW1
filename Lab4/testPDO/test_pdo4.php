@@ -1,96 +1,97 @@
 <?php
-require_once __DIR__ . "/../models/student.php";
+require_once __DIR__ . "/../models/Student.php";
 
 $host = "localhost";
 $port = 3306;
-$database = "phongbinhan_db1"; 
+$database = "phongbinhan_db1";
 $username = "root";
 $password = "";
 
+$keyword = trim($_GET["keyword"] ?? "");
+$action = $_GET["action"] ?? "";
+$editId = isset($_GET["edit_id"]) ? (int)$_GET["edit_id"] : 0;
+
 $message = "";
 $error = "";
+$editingStudent = null;
 $students = [];
-$editStudent = null;
+$conn = null;
 
 try {
     $dsn = "mysql:host=$host;port=$port;dbname=$database;charset=utf8mb4";
     $conn = new PDO($dsn, $username, $password);
     $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-    // 1. Xử lý XÓA
-    if (isset($_GET['delete_id'])) {
-        $sql = "DELETE FROM students WHERE id = :id";
-        $stmt = $conn->prepare($sql);
-        $stmt->execute([':id' => (int)$_GET['delete_id']]);
-        $message = "Xóa sinh viên thành công!";
+    // Xóa sinh viên
+    if ($action === "delete" && isset($_GET["id"])) {
+        $id = (int)$_GET["id"];
+        $stmt = $conn->prepare("DELETE FROM students WHERE id = :id");
+        $stmt->execute([":id" => $id]);
+        $message = "Xóa sinh viên thành công.";
     }
 
-    // 2. Xử lý THÊM hoặc CẬP NHẬT
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $id = $_POST['id'] ?? '';
-        $studentcode = trim($_POST['studentcode']);
-        $fullname = trim($_POST['fullname']);
-        $phone = trim($_POST['phone']);
-        $gender = $_POST['gender'];
+    // Thêm hoặc cập nhật
+    if ($_SERVER["REQUEST_METHOD"] === "POST") {
+        $id = isset($_POST["id"]) ? (int)$_POST["id"] : 0;
+        $studentcode = trim($_POST["studentcode"] ?? "");
+        $fullname = trim($_POST["fullname"] ?? "");
+        $phone = trim($_POST["phone"] ?? "");
+        $gender = trim($_POST["gender"] ?? "Nam");
 
-        if ($id !== '') {
-            // Cập nhật
-            $sql = "UPDATE students SET studentcode = :code, fullname = :name, phone = :phone, gender = :gender WHERE id = :id";
+        if ($id > 0) {
+            $sql = "UPDATE students
+                    SET studentcode = :studentcode, fullname = :fullname, phone = :phone, gender = :gender
+                    WHERE id = :id";
             $stmt = $conn->prepare($sql);
             $stmt->execute([
-                ':code' => $studentcode,
-                ':name' => $fullname,
-                ':phone' => $phone,
-                ':gender' => $gender,
-                ':id' => (int)$id
+                ":id" => $id,
+                ":studentcode" => $studentcode,
+                ":fullname" => $fullname,
+                ":phone" => $phone,
+                ":gender" => $gender,
             ]);
-            $message = "Cập nhật thông tin sinh viên thành công!";
+            $message = "Cập nhật sinh viên thành công.";
         } else {
-            // Thêm mới
-            $sql = "INSERT INTO students (studentcode, fullname, phone, gender) VALUES (:code, :name, :phone, :gender)";
+            $sql = "INSERT INTO students (studentcode, fullname, phone, gender)
+                    VALUES (:studentcode, :fullname, :phone, :gender)";
             $stmt = $conn->prepare($sql);
             $stmt->execute([
-                ':code' => $studentcode,
-                ':name' => $fullname,
-                ':phone' => $phone,
-                ':gender' => $gender
+                ":studentcode" => $studentcode,
+                ":fullname" => $fullname,
+                ":phone" => $phone,
+                ":gender" => $gender,
             ]);
-            $message = "Thêm sinh viên mới thành công!";
+            $message = "Thêm sinh viên thành công.";
         }
     }
 
-    // 3. Lấy thông tin sinh viên cần SỬA (nếu có)
-    if (isset($_GET['edit_id'])) {
-        $sql = "SELECT * FROM students WHERE id = :id";
-        $stmt = $conn->prepare($sql);
-        $stmt->execute([':id' => (int)$_GET['edit_id']]);
+    // Lấy dữ liệu sinh viên cần sửa
+    if ($editId > 0) {
+        $stmt = $conn->prepare("SELECT * FROM students WHERE id = :id");
+        $stmt->execute([":id" => $editId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row) {
-            $editStudent = new Student($row['studentcode'], $row['fullname'], $row['phone'], $row['gender']);
-            $editStudent->id = (int)$row['id'];
+            $editingStudent = new Student($row["studentcode"], $row["fullname"], $row["phone"], $row["gender"]);
+            $editingStudent->id = (int)$row["id"];
         }
     }
 
-    // 4. Xử lý TÌM KIẾM và HIỂN THỊ DANH SÁCH
-    $keyword = trim($_GET['keyword'] ?? '');
-    if ($keyword !== '') {
-        $sql = "SELECT * FROM students WHERE fullname LIKE :keyword ORDER BY id DESC";
-        $stmt = $conn->prepare($sql);
-        $stmt->execute([':keyword' => "%$keyword%"]);
+    // Danh sách + tìm kiếm
+    if ($keyword !== "") {
+        $stmt = $conn->prepare("SELECT * FROM students WHERE fullname LIKE :keyword ORDER BY id DESC");
+        $stmt->execute([":keyword" => "%" . $keyword . "%"]);
     } else {
-        $sql = "SELECT * FROM students ORDER BY id DESC";
-        $stmt = $conn->query($sql);
+        $stmt = $conn->query("SELECT * FROM students ORDER BY id DESC");
     }
 
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        $student = new Student($row['studentcode'], $row['fullname'], $row['phone'], $row['gender']);
-        $student->id = (int)$row['id'];
-        $students[] = $student;
+        $sv = new Student($row["studentcode"], $row["fullname"], $row["phone"], $row["gender"]);
+        $sv->id = (int)$row["id"];
+        $students[] = $sv;
     }
 } catch (PDOException $e) {
-    $error = "Lỗi: " . $e->getMessage();
+    $error = "Lỗi PDO: " . $e->getMessage();
 } finally {
-    $stmt = null;
     $conn = null;
 }
 ?>
@@ -98,67 +99,36 @@ try {
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Quản lý sinh viên - PDO CRUD</title>
-    <link href="https://jsdelivr.net" rel="stylesheet">
+    <title>Quản lý sinh viên (PDO CRUD)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
-<body class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4>DANH SÁCH SINH VIÊN</h4>
-        <button class="btn btn-success" data-bs-toggle="collapse" data-bs-target="#formStudent">+ Thêm sinh viên</button>
-    </div>
+<body class="container py-4">
+    <h2 class="mb-3">DANH SÁCH SINH VIÊN</h2>
 
-    <?php if ($message): ?>
+    <?php if ($message !== ""): ?>
         <div class="alert alert-success"><?= htmlspecialchars($message) ?></div>
     <?php endif; ?>
-    <?php if ($error): ?>
+    <?php if ($error !== ""): ?>
         <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
-    <!-- Form Thêm / Sửa -->
-    <div class="collapse <?= $editStudent ? 'show' : '' ?> mb-4" id="formStudent">
-        <div class="card card-body">
-            <h5><?= $editStudent ? 'Cập nhật sinh viên' : 'Thêm sinh viên mới' ?></h5>
-            <form method="POST" action="test-pdo4.php" class="row g-3">
-                <input type="hidden" name="id" value="<?= $editStudent->id ?? '' ?>">
-                <div class="col-md-3">
-                    <input type="text" name="studentcode" class="form-control" placeholder="Mã SV" required value="<?= htmlspecialchars($editStudent->studentcode ?? '') ?>">
-                </div>
-                <div class="col-md-4">
-                    <input type="text" name="fullname" class="form-control" placeholder="Họ tên" required value="<?= htmlspecialchars($editStudent->fullname ?? '') ?>">
-                </div>
-                <div class="col-md-3">
-                    <input type="text" name="phone" class="form-control" placeholder="Điện thoại" value="<?= htmlspecialchars($editStudent->phone ?? '') ?>">
-                </div>
-                <div class="col-md-2">
-                    <select name="gender" class="form-select">
-                        <option value="Nam" <?= ($editStudent->gender ?? '') === 'Nam' ? 'selected' : '' ?>>Nam</option>
-                        <option value="Nữ" <?= ($editStudent->gender ?? '') === 'Nữ' ? 'selected' : '' ?>>Nữ</option>
-                    </select>
-                </div>
-                <div class="col-12">
-                    <button type="submit" class="btn btn-primary"><?= $editStudent ? 'Lưu cập nhật' : 'Lưu sinh viên' ?></button>
-                    <?php if ($editStudent): ?>
-                        <a href="test-pdo4.php" class="btn btn-secondary">Hủy</a>
-                    <?php endif; ?>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Form Tìm kiếm -->
     <form method="GET" class="row g-2 mb-3">
-        <div class="col-md-10">
-            <input type="text" name="keyword" class="form-control" placeholder="Nhập họ tên cần tìm..." value="<?= htmlspecialchars($keyword) ?>">
+        <div class="col-md-8">
+            <input type="text" name="keyword" class="form-control"
+                   placeholder="Tìm theo họ tên..." value="<?= htmlspecialchars($keyword) ?>">
         </div>
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-primary w-100">Tìm kiếm</button>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary">Tìm kiếm</button>
+        </div>
+        <div class="col-md-2 d-grid">
+            <a href="#form-student" class="btn btn-success">+ Thêm sinh viên</a>
         </div>
     </form>
 
     <p class="text-muted">Tìm thấy <?= count($students) ?> sinh viên</p>
 
-    <table class="table table-hover align-middle">
-        <thead>
+    <table class="table table-bordered table-hover mb-4">
+        <thead class="table-light">
             <tr>
                 <th>STT</th>
                 <th>Mã SV</th>
@@ -168,21 +138,57 @@ try {
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($students as $index => $sv): ?>
-            <tr>
-                <td><?= $index + 1 ?></td>
-                <td><?= htmlspecialchars($sv->studentcode) ?></td>
-                <td><?= htmlspecialchars($sv->fullname) ?></td>
-                <td><?= htmlspecialchars($sv->gender) ?></td>
-                <td>
-                    <a href="?edit_id=<?= $sv->id ?>" class="btn btn-warning btn-sm">Sửa</a>
-                    <a href="?delete_id=<?= $sv->id ?>" class="btn btn-danger btn-sm" onclick="return confirm('Bạn có chắc muốn xóa?')">Xóa</a>
-                </td>
-            </tr>
+            <?php foreach ($students as $i => $sv): ?>
+                <tr>
+                    <td><?= $i + 1 ?></td>
+                    <td><?= htmlspecialchars($sv->studentCode) ?></td>
+                    <td><?= htmlspecialchars($sv->fullName) ?></td>
+                    <td><?= htmlspecialchars($sv->gender) ?></td>
+                    <td>
+                        <a href="?edit_id=<?= $sv->id ?>#form-student" class="btn btn-sm btn-warning">Sửa</a>
+                        <a href="?action=delete&id=<?= $sv->id ?>"
+                           class="btn btn-sm btn-danger"
+                           onclick="return confirm('Xóa sinh viên này?')">Xóa</a>
+                    </td>
+                </tr>
             <?php endforeach; ?>
         </tbody>
     </table>
 
-    <script src="https://jsdelivr.net"></script>
+    <div id="form-student" class="card p-3">
+        <h5><?= $editingStudent ? "Sửa sinh viên" : "Thêm sinh viên" ?></h5>
+        <form method="POST" class="row g-3">
+            <input type="hidden" name="id" value="<?= $editingStudent->id ?? 0 ?>">
+            <div class="col-md-3">
+                <label class="form-label">Mã SV</label>
+                <input type="text" name="studentcode" class="form-control" required
+                       value="<?= htmlspecialchars($editingStudent->studentcode ?? "") ?>">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Họ tên</label>
+                <input type="text" name="fullname" class="form-control" required
+                       value="<?= htmlspecialchars($editingStudent->fullname ?? "") ?>">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Điện thoại</label>
+                <input type="text" name="phone" class="form-control"
+                       value="<?= htmlspecialchars($editingStudent->phone ?? "") ?>">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Giới tính</label>
+                <select name="gender" class="form-select">
+                    <?php $g = $editingStudent->gender ?? "Nam"; ?>
+                    <option value="Nam" <?= $g === "Nam" ? "selected" : "" ?>>Nam</option>
+                    <option value="Nữ" <?= $g === "Nữ" ? "selected" : "" ?>>Nữ</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Lưu</button>
+                <?php if ($editingStudent): ?>
+                    <a href="test-pdo4.php" class="btn btn-secondary">Hủy</a>
+                <?php endif; ?>
+            </div>
+        </form>
+    </div>
 </body>
 </html>

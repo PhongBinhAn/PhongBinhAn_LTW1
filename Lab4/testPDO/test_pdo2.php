@@ -1,13 +1,15 @@
 <?php
 $database = __DIR__ . "/data/student_db.sqlite";
+$stmt = null;
+$conn = null;
 
 try {
-    $dsn = "sqlite:$database";
+    $dsn = "sqlite:" . $database;
     $conn = new PDO($dsn);
     $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
     echo "Kết nối SQLite thành công!<br>";
 
-    // Truy vấn dữ liệu
     $sql = "SELECT * FROM students";
     $stmt = $conn->query($sql);
     $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -21,4 +23,3 @@ try {
     $stmt = null;
     $conn = null;
 }
-?>
